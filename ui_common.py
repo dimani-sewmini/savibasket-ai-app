@@ -1,5 +1,8 @@
-# ui_common.py  --  SaviBasket AI | Part 4/7
 from __future__ import annotations
+import os
+
+import base64
+# ui_common.py  --  SaviBasket AI | Part 4/7
 import pandas as pd
 import streamlit as st
 from nutrition_data import get_items_df, PROFILES, DEFAULT_ENERGY_PP_DAY, DEFAULT_PROTEIN_PP_DAY, PLACEHOLDER_PHOTO
@@ -300,11 +303,48 @@ def show_cards(cards):
         with col:
             st.markdown(stat_card(*c), unsafe_allow_html=True)
 
-def photo_frame(url, alt="", height=190) -> str:
-    url, fb = url or PLACEHOLDER_PHOTO, PLACEHOLDER_PHOTO
-    return (f'<div class="sb-3d-photo-frame" style="height:{height}px;margin-bottom:8px;">'
-            f'<img class="sb-bg-blur" src="{url}" onerror="this.onerror=null;this.src=\'{fb}\'" alt="{alt}">'
-            f'<img class="sb-fg-img" src="{url}" onerror="this.onerror=null;this.src=\'{fb}\'" alt="{alt}"></div>')
+def make_svg_fallback(label="Food", emoji="🍲"):
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+    <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#0b2e1f"/><stop offset="50%" stop-color="#14532d"/><stop offset="100%" stop-color="#78350f"/>
+    </linearGradient></defs>
+    <rect width="600" height="400" fill="url(#bg)"/>
+    <circle cx="300" cy="155" r="85" fill="rgba(255,255,255,0.10)" stroke="#fde047" stroke-width="3"/>
+    <text x="300" y="190" font-size="92" text-anchor="middle">{emoji}</text>
+    <text x="300" y="290" font-size="32" font-weight="900" fill="#fef08a" text-anchor="middle" font-family="Noto Sans Sinhala, Arial, sans-serif">{str(label)[:28]}</text>
+    </svg>"""
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+
+def price_display(items, iid, mult=1.0) -> str:
+    row = items.loc[iid]
+    unit = row.get("unit", "kg")
+    price = float(row["price"]) * float(mult)
+    if unit == "pcs":
+        return f"LKR {price:,.0f}/pcs"
+    return f"LKR {price:,.0f}/kg"
+
+
+def unit_label(items, iid) -> str:
+    return items.loc[iid].get("unit", "kg")
+
+
+def photo_frame(url, alt="", height=190, **kwargs) -> str:
+    src = str(url) if url else ""
+    if src.startswith("images/") and os.path.exists(src):
+        try:
+            raw = open(src, "rb").read()
+            src = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+        except Exception:
+            pass
+    safe_alt = str(alt).replace('"', "")
+    return (
+        f'<div class="sb-3d-photo-frame" style="height:{height}px;margin-bottom:8px;">'
+        f'<img class="sb-bg-blur" src="{src}" alt="{safe_alt}">'
+        f'<img class="sb-fg-img" src="{src}" alt="{safe_alt}">'
+        f'</div>'
+    )
+
 
 def status_badge(status: str) -> str:
     m = {"optimal": ("pill-ok", tr("All constraints met", "සියලු සීමා සපුරා ඇත")),
@@ -317,3 +357,29 @@ def disclaimer():
     st.markdown("---")
     st.caption(tr("SaviBasket AI is a decision-support prototype. It is not a substitute for professional medical or clinical nutrition advice. Prices and nutrient values are sample data.",
                   "SaviBasket AI යනු තීරණ ගැනීමට සහාය වන මූලාකෘතියකි. එය වෘත්තීය වෛද්‍ය හෝ සායනික පෝෂණ උපදෙස් වෙනුවට නොවේ. මිල සහ පෝෂක අගයන් නියැදි දත්ත වේ."))
+def price_display(items, iid, mult=1.0) -> str:
+    """Show price with correct unit (LKR/kg or LKR/pcs)."""
+    row = items.loc[iid]
+    unit = row.get("unit", "kg")
+    price = float(row["price"]) * float(mult)
+    if unit == "pcs":
+        return f"LKR {price:,.0f}/pcs"
+    return f"LKR {price:,.0f}/kg"
+
+
+def unit_label(items, iid) -> str:
+    """Return 'kg' or 'pcs' for an item."""
+    return items.loc[iid].get("unit", "kg")
+def price_display(items, iid, mult=1.0) -> str:
+    """Show price with correct unit (LKR/kg or LKR/pcs)."""
+    row = items.loc[iid]
+    unit = row.get("unit", "kg")
+    price = float(row["price"]) * float(mult)
+    if unit == "pcs":
+        return f"LKR {price:,.0f}/pcs"
+    return f"LKR {price:,.0f}/kg"
+
+
+def unit_label(items, iid) -> str:
+    """Return 'kg' or 'pcs' for an item."""
+    return items.loc[iid].get("unit", "kg")

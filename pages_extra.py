@@ -1,8 +1,8 @@
+from __future__ import annotations
 # pages_extra.py  --  SaviBasket AI | Part 6/7
 """Modules 5-7 + Price Trends + Food Database + About:
 Why This Recommendation?, Price Shock Simulator, Resilience Report,
 Price Trends (forecast benchmark), Food Database, About & Limitations."""
-from __future__ import annotations
 
 import numpy as np
 import pandas as pd
@@ -13,7 +13,7 @@ from optimizer import effective_price, plan_basket
 from analysis import (explain_plan, constraint_notes, run_scenarios, resilience_from_scenarios,
                       breaking_point, short_text, short_label, DEFAULT_SCENARIOS)
 from ui_common import (tr, is_si, lkr, wkey, get_items, get_forecast, current_plan, go_to,
-                       show_cards, photo_frame, status_badge)
+                       show_cards, photo_frame, status_badge, price_display, unit_label)
 
 
 def nm(row) -> str:
@@ -219,7 +219,7 @@ def render_trends():
         tr("Last-price MAE", "අවසන් මිල MAE"): fc["mae_last"].round(1),
         tr("MA3 MAE", "MA3 MAE"): fc["mae_ma3"].round(1),
     })
-    st.dataframe(tbl, use_container_width=True, hide_index=True)
+    st.dataframe(tbl, use_container_width=True, hide_index=True, column_config={"Photo": st.column_config.ImageColumn("📷", width="small")})
 
     if st.button(tr("Use forecasts in the basket plan", "පුරෝකථන සැලැස්මේ භාවිත කරන්න"), key="use_fc"):
         st.session_state["use_forecast"] = True
@@ -247,13 +247,16 @@ def render_database():
         df = df[df["en"].str.lower().str.contains(search) | df["si"].str.lower().str.contains(search)]
 
     st.dataframe(pd.DataFrame({
+        "Photo": df["image"].tolist(),
         tr("Food", "ආහාරය"): df["si"] if is_si() else df["en"],
+        "Photo": df["image"].tolist(),
         tr("Group", "කාණ්ඩය"): df["group"].map(glabel),
+        "Unit": df["unit"],
+        tr("Price", "මිල"): [price_display(items, i, 1.0) for i in df["id"]],
         "kcal/100g": (df["kcal_kg"] / 10).round(1),
         tr("Protein g/100g", "ප්‍රෝටීන් g/100g"): (df["prot_kg"] / 10).round(1),
-        "LKR/kg": df["price"],
-        tr("Max kg/person/month", "උපරිම kg/පුද්ගලයා/මාසය"): df["max_pp"],
-    }), use_container_width=True, hide_index=True, height=460)
+        tr("Max / person / month", "උපරිම / පුද්ගලයා / මාසය"): df["max_pp"],
+    }), use_container_width=True, hide_index=True, height=460, column_config={"Photo": st.column_config.ImageColumn("📷", width="small")})
 
 
 # ------------------------------------------------------------------ About & Limitations

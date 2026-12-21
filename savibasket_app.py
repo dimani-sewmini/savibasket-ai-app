@@ -1,6 +1,6 @@
+from __future__ import annotations
 # savibasket_app.py  --  SaviBasket AI | Main entry point
 """Main Streamlit entry point: page setup, CSS, sidebar navigation, routing."""
-from __future__ import annotations
 
 import streamlit as st
 

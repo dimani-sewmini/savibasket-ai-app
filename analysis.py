@@ -1,31 +1,21 @@
-# analysis.py  --  SaviBasket AI | Part 3/7
-"""Substitution scoring, explanations, stress-test resilience score and price-forecast benchmark."""
 from __future__ import annotations
-
+# analysis.py  --  SaviBasket AI | Part 3/7 (UPDATED: kg_per_unit support)
 import os
-
 import numpy as np
 import pandas as pd
-
 from nutrition_data import GROUP_LABELS
 from optimizer import plan_basket, effective_price
 
-# Which nutrient defines "equivalent" for each culinary role
 ROLE_BASIS = {"staple": "kcal_kg", "fat": "kcal_kg", "curry_protein": "prot_kg",
-              "dairy": "prot_kg", "veg_curry": None, "fruit": None}
+              "dairy": "prot_kg", "veg_curry": None, "fruit": None, "oil": "kcal_kg",
+              "spice": None, "beverage": None, "sweet": "kcal_kg", "grocery": None, "spice": None}
 SUB_WEIGHTS = {"nutrition": 0.35, "group": 0.20, "cost": 0.30, "culinary": 0.15}
 SUB_COLS = ["id", "name", "name_si", "eq_qty", "cost", "saving", "saving_pct", "nutrition",
             "culinary", "suitability", "kcal100", "prot100", "price_kg"]
 
 
-def _t(si, en, sin):
-    return sin if si else en
-
-
-def _nm(row, si):
-    return row["si"] if si else row["en"]
-
-
+def _t(si, en, sin): return sin if si else en
+def _nm(row, si): return row["si"] if si else row["en"]
 def _ratio(a, b):
     a, b = float(a), float(b)
     return 1.0 if max(a, b) <= 0 else min(a, b) / max(a, b)
@@ -33,32 +23,38 @@ def _ratio(a, b):
 
 def unit_cost(items, iid, price):
     r = items.loc[iid]
+    unit = r.get("unit", "kg")
     b = ROLE_BASIS.get(r["role"])
-    if b == "prot_kg" and r["prot_kg"] > 0:
-        return float(price[iid]) * 100.0 / r["prot_kg"], "LKR/100 g protein"
-    if b == "kcal_kg" and r["kcal_kg"] > 0:
-        return float(price[iid]) * 1000.0 / r["kcal_kg"], "LKR/1000 kcal"
-    return float(price[iid]), "LKR/kg"
+    kpu = float(r.get("kg_per_unit", 1.0))
+    if b == "prot_kg" and r["prot_kg"] * kpu > 0:
+        return float(price[iid]) / (r["prot_kg"] * kpu / 100.0), "LKR/100 g protein"
+    if b == "kcal_kg" and r["kcal_kg"] * kpu > 0:
+        return float(price[iid]) / (r["kcal_kg"] * kpu / 1000.0), "LKR/1000 kcal"
+    return float(price[iid]), ("LKR/pcs" if unit == "pcs" else "LKR/kg")
 
 
-# ---------------------------------------------------------------- substitution
 def rank_substitutes(items, item_id, qty_kg=1.0, price_mult=1.0, top_n=5, only_cheaper=True):
-    """Multi-criteria ranking: nutrition equivalence, food-group alignment, cost reduction, culinary role."""
     price = pd.Series(effective_price(items, price_mult), index=items.index)
     src = items.loc[item_id]
     basis = ROLE_BASIS.get(src["role"])
+    src_kpu = float(src.get("kg_per_unit", 1.0))
     src_cost = float(price[item_id]) * qty_kg
-    src_e, src_p = src["kcal_kg"] * qty_kg, src["prot_kg"] * qty_kg
+    src_e = src["kcal_kg"] * src_kpu * qty_kg
+    src_p = src["prot_kg"] * src_kpu * qty_kg
     rows = []
     for jid, c in items.iterrows():
         if jid == item_id or c["role"] != src["role"]:
             continue
-        eq = qty_kg * src[basis] / c[basis] if basis and c[basis] > 0 else qty_kg
+        c_kpu = float(c.get("kg_per_unit", 1.0))
+        src_unit_n = float(src[basis]) * src_kpu if basis else 0.0
+        c_unit_n = float(c[basis]) * c_kpu if basis else 0.0
+        eq = qty_kg * src_unit_n / c_unit_n if basis and c_unit_n > 0 else qty_kg
         cost = float(price[jid]) * eq
         saving = src_cost - cost
         if only_cheaper and saving <= 0:
             continue
-        e_c, p_c = c["kcal_kg"] * eq, c["prot_kg"] * eq
+        e_c = c["kcal_kg"] * c_kpu * eq
+        p_c = c["prot_kg"] * c_kpu * eq
         if basis == "prot_kg":
             other = _ratio(src_e, e_c)
         elif basis == "kcal_kg":
@@ -83,39 +79,30 @@ def rank_substitutes(items, item_id, qty_kg=1.0, price_mult=1.0, top_n=5, only_c
 
 
 def spend_ranking(items, qprev, pantry, price_mult=1.0):
-    """Net spend per item (old basket minus pantry) - the budget bottlenecks."""
     q = qprev.reindex(items.index).fillna(0.0).to_numpy(float)
     p = pantry.reindex(items.index).fillna(0.0).to_numpy(float)
     s = pd.Series(effective_price(items, price_mult) * np.maximum(q - p, 0.0), index=items.index)
     return s[s > 0].sort_values(ascending=False)
 
 
-# ---------------------------------------------------------------- explanations
 def short_text(key, amt, si=False):
-    if key == "energy":
-        return _t(si, f"Energy short by {amt:,.0f} kcal", f"ශක්තිය kcal {amt:,.0f}ක් අඩුයි")
-    if key == "protein":
-        return _t(si, f"Protein short by {amt:,.0f} g", f"ප්‍රෝටීන් ග්‍රෑම් {amt:,.0f}ක් අඩුයි")
-    if key == "budget":
-        return _t(si, f"Over budget by LKR {amt:,.0f}", f"අයවැයට වඩා රු. {amt:,.0f}ක් වැඩියි")
+    if key == "energy": return _t(si, f"Energy short by {amt:,.0f} kcal", f"ශක්තිය kcal {amt:,.0f}ක් අඩුයි")
+    if key == "protein": return _t(si, f"Protein short by {amt:,.0f} g", f"ප්‍රෝටීන් ග්‍රෑම් {amt:,.0f}ක් අඩුයි")
+    if key == "budget": return _t(si, f"Over budget by LKR {amt:,.0f}", f"අයවැයට වඩා රු. {amt:,.0f}ක් වැඩියි")
     g = key.split(":", 1)[1]
     lab = GROUP_LABELS.get(g, (g, g))[1 if si else 0]
     return _t(si, f"{lab} short by {amt:,.1f} kg", f"{lab} කි.ග්‍රෑ. {amt:,.1f}ක් අඩුයි")
 
 
 def short_label(key, si=False):
-    if key == "energy":
-        return _t(si, "Energy", "ශක්තිය")
-    if key == "protein":
-        return _t(si, "Protein", "ප්‍රෝටීන්")
-    if key == "budget":
-        return _t(si, "Budget", "අයවැය")
+    if key == "energy": return _t(si, "Energy", "ශක්තිය")
+    if key == "protein": return _t(si, "Protein", "ප්‍රෝටීන්")
+    if key == "budget": return _t(si, "Budget", "අයවැය")
     g = key.split(":", 1)[1]
     return GROUP_LABELS.get(g, (g, g))[1 if si else 0]
 
 
 def constraint_notes(res, req, si=False):
-    """Human-readable list of the constraints that are active (tight) or unmet."""
     ev, notes = res.ev, []
     if "budget" in ev["binding"]:
         notes.append(_t(si, f"Budget cap is active: LKR {res.cost:,.0f} of LKR {res.budget:,.0f} used.",
@@ -141,7 +128,6 @@ def constraint_notes(res, req, si=False):
 
 
 def explain_plan(items, qprev, pantry, res, req, price_mult=1.0, si=False):
-    """One row per item with a plain-language reason linked to costs and active constraints."""
     q = qprev.reindex(items.index).fillna(0.0)
     p = pantry.reindex(items.index).fillna(0.0)
     price = pd.Series(effective_price(items, price_mult), index=items.index)
@@ -207,7 +193,7 @@ def explain_plan(items, qprev, pantry, res, req, price_mult=1.0, si=False):
                 notes.append(_t(si, f"Increased - cost-effective source (LKR {uc:,.0f} {unit}).",
                                 f"වැඩි කළා - ලාභදායී මූලාශ්‍රයක් (රු. {uc:,.0f} {unit})."))
         if pi > 0.01 and qi > 0.01:
-            notes.append(_t(si, f"Pantry {pi:.2f} kg deducted.", f"ගෙදර තොගය {pi:.2f} kg අඩු කළා."))
+            notes.append(_t(si, f"Pantry {pi:.2f} deducted.", f"ගෙදර තොගය {pi:.2f} අඩු කළා."))
         rows.append({"id": iid, "item": _nm(row, si), "old_kg": qi, "pantry_kg": pi, "buy_kg": xi,
                      "final_kg": ai, "change_kg": di, "action": action, "reason": " ".join(notes)})
     out = pd.DataFrame(rows)
@@ -217,13 +203,11 @@ def explain_plan(items, qprev, pantry, res, req, price_mult=1.0, si=False):
     return out.sort_values("_abs", ascending=False, kind="stable").drop(columns="_abs").reset_index(drop=True)
 
 
-# ---------------------------------------------------------------- stress test / resilience
-DEFAULT_SCENARIOS = [(0, 0), (10, 0), (20, 0), (20, 10)]          # (price rise %, budget cut %)
+DEFAULT_SCENARIOS = [(0, 0), (10, 0), (20, 0), (20, 10)]
 SCENARIO_WEIGHTS = {(0, 0): 0.15, (10, 0): 0.25, (20, 0): 0.35, (20, 10): 0.25}
 
 
 def run_scenarios(items, qprev, pantry, req, budget, scenarios=None, flexibility=0.3, extra_mult=None):
-    """Re-optimise the basket under each (price rise %, budget cut %) scenario."""
     scenarios = scenarios or DEFAULT_SCENARIOS
     rows, results = [], []
     for pp, bc in scenarios:
@@ -232,10 +216,7 @@ def run_scenarios(items, qprev, pantry, req, budget, scenarios=None, flexibility
         if extra_mult is not None:
             mult = extra_mult.reindex(items.index).fillna(1.0) * mult
         res = plan_basket(items, qprev, pantry, req, b, price_mult=mult, flexibility=flexibility)
-        if pp == 0 and bc == 0:
-            label = "Today (no shock)"
-        else:
-            label = f"+{pp}% price" + (f", -{bc}% budget" if bc else "")
+        label = "Today (no shock)" if (pp == 0 and bc == 0) else f"+{pp}% price" + (f", -{bc}% budget" if bc else "")
         rows.append({"label": label, "price_pct": pp, "budget_cut": bc, "budget": b, "status": res.status,
                      "feasible": res.status == "optimal", "cost": res.cost,
                      "min_budget": res.min_budget if res.min_budget is not None else np.nan,
@@ -245,25 +226,19 @@ def run_scenarios(items, qprev, pantry, req, budget, scenarios=None, flexibility
 
 
 def resilience_label(score, si=False):
-    if score >= 78:
-        return _t(si, "Strong Resilience", "ඉතා ශක්තිමත්"), "#1e6b3b"
-    if score >= 55:
-        return _t(si, "Moderate Resilience", "සමබරයි"), "#9a6700"
+    if score >= 78: return _t(si, "Strong Resilience", "ඉතා ශක්තිමත්"), "#1e6b3b"
+    if score >= 55: return _t(si, "Moderate Resilience", "සමබරයි"), "#9a6700"
     return _t(si, "Needs Attention", "අවධානය අවශ්‍යයි"), "#b42318"
 
 
 def resilience_from_scenarios(df, req, si=False):
-    """Score 0-100 = 50% feasible scenarios + 30% budget headroom + 20% nutrition satisfaction."""
     recs = df.to_dict("records")
     w = np.array([SCENARIO_WEIGHTS.get((int(r["price_pct"]), int(r["budget_cut"])), 0.25) for r in recs])
     w = w / w.sum()
     feas, head, sat, vuln = [], [], [], {}
     for r in recs:
         feas.append(1.0 if r["feasible"] else 0.0)
-        if pd.isna(r["min_budget"]):
-            head.append(0.0)
-        else:
-            head.append(float(np.clip((r["budget"] - r["min_budget"]) / max(r["budget"], 1.0) / 0.30, 0, 1)))
+        head.append(0.0 if pd.isna(r["min_budget"]) else float(np.clip((r["budget"] - r["min_budget"]) / max(r["budget"], 1.0) / 0.30, 0, 1)))
         s = r["short"]
         fr = [1 - min(1.0, s.get("energy", 0.0) / req["energy_min"]),
               1 - min(1.0, s.get("protein", 0.0) / req["protein_min"])]
@@ -273,15 +248,13 @@ def resilience_from_scenarios(df, req, si=False):
         for k in s:
             vuln[k] = vuln.get(k, 0) + 1
     f, h, n = float(w @ np.array(feas)), float(w @ np.array(head)), float(w @ np.array(sat))
-    score = int(round(100 * (0.5 * f + 0.3 * h + 0.2 * n)))
-    score = max(0, min(100, score))
+    score = max(0, min(100, int(round(100 * (0.5 * f + 0.3 * h + 0.2 * n)))))
     label, color = resilience_label(score, si)
     return {"score": score, "label": label, "color": color, "feasible_share": f, "headroom": h,
             "satisfaction": n, "vulnerable": sorted(vuln, key=vuln.get, reverse=True)}
 
 
 def breaking_point(items, qprev, pantry, req, budget, flexibility=0.3, max_pct=60, step=5):
-    """Smallest price rise (%) at which the household can no longer meet every constraint."""
     for pct in range(0, max_pct + 1, step):
         res = plan_basket(items, qprev, pantry, req, budget, price_mult=1 + pct / 100.0,
                           flexibility=flexibility, with_min_budget=False)
@@ -290,9 +263,7 @@ def breaking_point(items, qprev, pantry, req, budget, flexibility=0.3, max_pct=6
     return None
 
 
-# ---------------------------------------------------------------- price trend + forecast benchmark
 def synthetic_price_history(items, months=48, seed=7):
-    """DEMO ONLY - replace with HARTI / World Bank data (price_history.csv: date,item_id,price)."""
     rng = np.random.default_rng(seed)
     dates = pd.date_range(end="2026-12-01", periods=months, freq="MS")
     t = np.arange(months)
@@ -318,7 +289,6 @@ def load_price_history(items, path="price_history.csv"):
 
 
 def evaluate_forecasts(history, n_lags=3, test_frac=0.25):
-    """Chronological hold-out: Random Forest vs 'last price' and 'moving average' baselines."""
     try:
         from sklearn.ensemble import RandomForestRegressor
     except ImportError:
@@ -351,7 +321,6 @@ def evaluate_forecasts(history, n_lags=3, test_frac=0.25):
 
 
 def forecast_multipliers(fc_df, items, use_rf):
-    """Price multipliers per item (next-month forecast / latest price) - all 1.0 unless RF wins."""
     mult = pd.Series(1.0, index=items.index)
     if use_rf and fc_df is not None:
         for r in fc_df.itertuples():

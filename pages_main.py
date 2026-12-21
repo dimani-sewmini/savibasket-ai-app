@@ -1,6 +1,6 @@
-# pages_main.py  --  SaviBasket AI | Part 5/7
-"""Modules 1-4: Household Dashboard, Pantry Stock Manager, Smart Substitution Panel, Basket Comparison."""
 from __future__ import annotations
+# pages_main.py  --  SaviBasket AI | Part 5/7 (UPDATED: LKR/kg vs LKR/pcs)
+"""Modules 1-4: Household Dashboard, Pantry Stock Manager, Smart Substitution Panel, Basket Comparison."""
 
 import pandas as pd
 import streamlit as st
@@ -10,7 +10,7 @@ from nutrition_data import PROFILES, GROUP_LABELS
 from optimizer import effective_price
 from analysis import rank_substitutes, spend_ranking, short_text
 from ui_common import (tr, is_si, lkr, wkey, load_profile, get_items, current_plan, go_to,
-                       show_cards, photo_frame, status_badge)
+                       show_cards, photo_frame, status_badge, price_display, unit_label)
 
 SLIDER_HTML = """
 <div style="position:relative;width:100%;height:260px;border-radius:24px;overflow:hidden;box-shadow:0 10px 26px rgba(20,59,41,0.12);">
@@ -91,8 +91,8 @@ def render_dashboard():
         ss["energy_pp"] = int(st.number_input(tr("Energy floor per person/day (kcal, core items)", "පුද්ගලයෙකුට දිනකට ශක්ති අවම (kcal)"),
                                               min_value=800, max_value=3500, value=int(ss["energy_pp"]), step=50,
                                               key=wkey("in_energy"),
-                                              help=tr("Covers only the 30 modelled core foods (sugar, oil, bread, tea are outside the MVP).",
-                                                      "මාදිලිගත ප්‍රධාන ආහාර 30 සඳහා පමණි.")))
+                                              help=tr("Covers only the modelled core foods (sugar, oil, bread, tea are outside the MVP).",
+                                                      "මාදිලිගත ප්‍රධාන ආහාර සඳහා පමණි.")))
     with e:
         ss["protein_pp"] = int(st.number_input(tr("Protein floor per person/day (g, core items)", "පුද්ගලයෙකුට දිනකට ප්‍රෝටීන් අවම (g)"),
                                                min_value=10, max_value=120, value=int(ss["protein_pp"]), step=5,
@@ -101,21 +101,25 @@ def render_dashboard():
                                     options=list(items.index), default=[k for k in ss.get("excluded", []) if k in items.index],
                                     format_func=lambda k: nm(items.loc[k]), key=wkey("in_excl"))
 
-    st.subheader(tr("🧺 Previous month's basket (kg for the whole household)", "🧺 පසුගිය මාසයේ ආහාර කූඩය (මුළු පවුලටම kg)"))
+    st.subheader(tr("🧺 Previous month's basket (quantity for the whole household)", "🧺 පසුගිය මාසයේ ආහාර කූඩය (මුළු පවුලටම ප්‍රමාණය)"))
     df = pd.DataFrame({
         "Item": [nm(r) for _, r in items.iterrows()],
+        "Photo": items["image"].tolist(),
         "Group": [glabel(g) for g in items["group"]],
-        "price": items["price"].to_numpy(float),
-        "kg": [float(ss["baseline"].get(i, 0.0)) for i in items.index],
+        "Unit": [unit_label(items, i) for i in items.index],
+        "price": [price_display(items, i, 1.0) for i in items.index],
+        "qty": [float(ss["baseline"].get(i, 0.0)) for i in items.index],
     }, index=items.index)
     edited = st.data_editor(
         df, key=wkey("baseline_editor"), use_container_width=True, hide_index=True, height=360,
-        disabled=["Item", "Group", "price"],
-        column_config={"Item": st.column_config.TextColumn(tr("Food", "ආහාරය")),
+        disabled=["Photo", "Item", "Group", "Unit", "price"],
+        column_config={"Photo": st.column_config.ImageColumn("📷", width="small"),
+                       "Item": st.column_config.TextColumn(tr("Food", "ආහාරය")),
                        "Group": st.column_config.TextColumn(tr("Food group", "කාණ්ඩය")),
-                       "price": st.column_config.NumberColumn("LKR/kg", format="%.0f"),
-                       "kg": st.column_config.NumberColumn(tr("Old basket (kg)", "පරණ කූඩය (kg)"), min_value=0.0, step=0.25, format="%.2f")})
-    ss["baseline"] = {i: float(v) for i, v in edited["kg"].fillna(0.0).items() if float(v) > 0}
+                       "Unit": st.column_config.TextColumn("Unit"),
+                       "price": st.column_config.TextColumn(tr("Price", "මිල")),
+                       "qty": st.column_config.NumberColumn(tr("Old basket", "පරණ කූඩය"), min_value=0.0, step=0.25, format="%.2f")})
+    ss["baseline"] = {i: float(v) for i, v in edited["qty"].fillna(0.0).items() if float(v) > 0}
 
     h, res, base = current_plan()
     saving = base["cost_full"] - res.cost
@@ -151,15 +155,21 @@ def render_pantry():
     h0, _, _ = current_plan()
     items, q = h0["items"], h0["q"]
     st.title(tr("🏡 Pantry Stock Manager", "🏡 ගෙදර තොග කළමනාකරණය"))
-    st.caption(tr("Enter what is already at home (kg). The optimizer deducts it, so you only buy the true net quantity.",
-                  "දැනටමත් ගෙදර ඇති ප්‍රමාණය (kg) ඇතුළත් කරන්න. ඒ අනුව ඇත්තටම මිලදී ගත යුතු ප්‍රමාණය පමණක් ගණනය වේ."))
-    df = pd.DataFrame({"Item": [nm(r) for _, r in items.iterrows()], "Old": q.to_numpy(float),
+    st.caption(tr("Enter what is already at home. The optimizer deducts it, so you only buy the true net quantity.",
+                  "දැනටමත් ගෙදර ඇති ප්‍රමාණය ඇතුළත් කරන්න. ඒ අනුව ඇත්තටම මිලදී ගත යුතු ප්‍රමාණය පමණක් ගණනය වේ."))
+    df = pd.DataFrame({"Photo": items["image"].tolist(),
+                       "Item": [nm(r) for _, r in items.iterrows()],
+                       "Unit": [unit_label(items, i) for i in items.index],
+                       "Old": q.to_numpy(float),
                        "Pantry": [float(ss["pantry"].get(i, 0.0)) for i in items.index]}, index=items.index)
     edited = st.data_editor(
-        df, key=wkey("pantry_editor"), use_container_width=True, hide_index=True, height=380, disabled=["Item", "Old"],
-        column_config={"Item": st.column_config.TextColumn(tr("Food", "ආහාරය")),
-                       "Old": st.column_config.NumberColumn(tr("Old basket (kg)", "පරණ කූඩය (kg)"), format="%.2f"),
-                       "Pantry": st.column_config.NumberColumn(tr("In pantry (kg)", "ගෙදර ඇති (kg)"), min_value=0.0, step=0.25, format="%.2f")})
+        df, key=wkey("pantry_editor"), use_container_width=True, hide_index=True, height=380,
+        disabled=["Photo", "Item", "Unit", "Old"],
+        column_config={"Photo": st.column_config.ImageColumn("📷", width="small"),
+                       "Item": st.column_config.TextColumn(tr("Food", "ආහාරය")),
+                       "Unit": st.column_config.TextColumn("Unit"),
+                       "Old": st.column_config.NumberColumn(tr("Old basket", "පරණ කූඩය"), format="%.2f"),
+                       "Pantry": st.column_config.NumberColumn(tr("In pantry", "ගෙදර ඇති"), min_value=0.0, step=0.25, format="%.2f")})
     ss["pantry"] = {i: float(v) for i, v in edited["Pantry"].fillna(0.0).items() if float(v) > 0}
 
     h, res, base = current_plan()
@@ -181,10 +191,21 @@ def render_pantry():
         net = max(q[i] - p[i], 0.0)
         if hide and net <= 0.01 and res.qty[i] <= 0.01:
             continue
-        rows.append({tr("Food", "ආහාරය"): nm(items.loc[i]), tr("Old (kg)", "පරණ (kg)"): q[i], tr("Pantry (kg)", "තොගය (kg)"): p[i],
-                     tr("Net need (kg)", "ශුද්ධ අවශ්‍ය (kg)"): net, tr("AI buys (kg)", "AI මිලදී ගන්නා (kg)"): float(res.qty[i])})
+        rows.append({"Photo": items.at[i, "image"], tr("Food", "ආහාරය"): nm(items.loc[i]), "Unit": unit_label(items, i),
+                     tr("Price", "මිල"): price_display(items, i, h["mult"][i]),
+                     tr("Old", "පරණ"): q[i], tr("Pantry", "තොගය"): p[i],
+                     tr("Net need", "ශුද්ධ අවශ්‍ය"): net, tr("AI buys", "AI මිලදී ගන්නා"): float(res.qty[i])})
     if rows:
-        st.dataframe(pd.DataFrame(rows).round(2), use_container_width=True, hide_index=True)
+        df_net = pd.DataFrame(rows)
+        for _c in df_net.columns:
+            if pd.api.types.is_numeric_dtype(df_net[_c]):
+                df_net[_c] = df_net[_c].round(2)
+        st.dataframe(
+            df_net,
+            use_container_width=True,
+            hide_index=True,
+            column_config={"Photo": st.column_config.ImageColumn("📷", width="small")},
+        )
     else:
         st.info(tr("Nothing to show yet.", "තවම පෙන්වීමට කිසිවක් නැත."))
 
@@ -219,7 +240,7 @@ def render_subs():
         sel = st.selectbox(tr("Food to replace", "ආදේශ කළ යුතු ආහාරය"), options, index=options.index(default),
                            format_func=lambda k: nm(items.loc[k]), key="subs_item")
     with c2:
-        qty = st.number_input(tr("Quantity (kg)", "ප්‍රමාණය (kg)"), min_value=0.25, max_value=500.0,
+        qty = st.number_input(tr("Quantity", "ප්‍රමාණය"), min_value=0.25, max_value=500.0,
                               value=float(max(q[sel], 1.0)), step=0.25, key=f"subs_qty_{sel}")
     with c3:
         st.write("")
@@ -232,7 +253,7 @@ def render_subs():
             st.markdown(photo_frame(src["image"], src["en"], 150), unsafe_allow_html=True)
         with b:
             st.markdown(f"### {nm(src)}")
-            st.caption(f"{lkr(src['price'] * h['mult'][sel])}/kg · {src['kcal_kg'] / 10:.0f} kcal/100 g · {src['prot_kg'] / 10:.1f} g protein/100 g · {glabel(src['group'])}")
+            st.caption(f"{price_display(items, sel, h['mult'][sel])} · {src['kcal_kg'] / 10:.0f} kcal/100 g · {src['prot_kg'] / 10:.1f} g protein/100 g · {glabel(src['group'])}")
     ranked = rank_substitutes(items, sel, float(qty), h["mult"], top_n=6, only_cheaper=only_cheaper)
     if ranked.empty:
         st.info(tr("No cheaper alternative with the same culinary role was found.", "එකම භූමිකාවක් ඇති ලාභදායී විකල්පයක් හමු නොවීය."))
@@ -245,17 +266,18 @@ def render_subs():
                 st.markdown(photo_frame(items.at[r["id"], "image"], r["name"], 150), unsafe_allow_html=True)
                 st.markdown("**" + (r["name_si"] if si else r["name"]) + "**")
                 st.markdown('<span class="nutrition-pill">' + f"{r['suitability'] * 100:.0f}% " + tr("suitable", "ගැළපේ") + '</span>', unsafe_allow_html=True)
-                st.caption(tr(f"{r['eq_qty']:.2f} kg replaces {qty:.2f} kg · saves {lkr(r['saving'])} ({r['saving_pct']:.0f}%)",
-                              f"{r['eq_qty']:.2f} kg ≈ {qty:.2f} kg · ඉතිරිය {lkr(r['saving'])} ({r['saving_pct']:.0f}%)"))
+                st.caption(tr(f"{r['eq_qty']:.2f} replaces {qty:.2f} · saves {lkr(r['saving'])} ({r['saving_pct']:.0f}%)",
+                              f"{r['eq_qty']:.2f} ≈ {qty:.2f} · ඉතිරිය {lkr(r['saving'])} ({r['saving_pct']:.0f}%)"))
     show = pd.DataFrame({
+        "Photo": [items.at[i, "image"] for i in ranked["id"]],
         tr("Alternative", "විකල්පය"): ranked["name_si"] if si else ranked["name"],
-        tr("Equivalent kg", "සමාන kg"): ranked["eq_qty"], tr("Cost (LKR)", "වියදම (රු.)"): ranked["cost"],
+        tr("Equivalent qty", "සමාන ප්‍රමාණය"): ranked["eq_qty"], tr("Cost (LKR)", "වියදම (රු.)"): ranked["cost"],
         tr("Saving (LKR)", "ඉතිරිය (රු.)"): ranked["saving"], tr("Saving %", "ඉතිරිය %"): ranked["saving_pct"],
         tr("Nutrition match %", "පෝෂණ ගැළපීම %"): ranked["nutrition"] * 100, tr("Culinary fit %", "ඉවුම් ගැළපීම %"): ranked["culinary"] * 100,
         tr("Suitability %", "ගැළපීම %"): ranked["suitability"] * 100,
         "kcal/100g": ranked["kcal100"], tr("Protein g/100g", "ප්‍රෝටීන් g/100g"): ranked["prot100"],
     })
-    st.dataframe(show.round(1), use_container_width=True, hide_index=True)
+    st.dataframe(show, use_container_width=True, hide_index=True, column_config={"Photo": st.column_config.ImageColumn("📷", width="small")})
     st.caption(tr("Equivalent quantity supplies the same protein (curry/dairy roles) or energy (staples) as the original.",
                   "සමාන ප්‍රමාණය මුල් ආහාරයේ ප්‍රෝටීන් (කරි/කිරි) හෝ ශක්තිය (ප්‍රධාන ආහාර) ම සපයයි."))
     pick = st.selectbox(tr("Use this alternative in my basket", "මෙම විකල්පය මගේ කූඩයට භාවිත කරන්න"), list(ranked["id"]),
@@ -285,7 +307,7 @@ def render_compare():
     spec = [(tr("Energy (kcal)", "ශක්තිය (kcal)"), req["energy_min"], base["ev"]["energy"], res.ev["energy"]),
             (tr("Protein (g)", "ප්‍රෝටීන් (g)"), req["protein_min"], base["ev"]["protein"], res.ev["protein"])]
     for g, gm in req["group_min"].items():
-        spec.append((glabel(g) + " (kg)", gm, base["ev"]["groups"].get(g, 0.0), res.ev["groups"].get(g, 0.0)))
+        spec.append((glabel(g), gm, base["ev"]["groups"].get(g, 0.0), res.ev["groups"].get(g, 0.0)))
     ok = lambda v, m: "✅" if v >= m * (1 - 1e-4) else "⚠️"
     comp = pd.DataFrame([{tr("Requirement", "අවශ්‍යතාව"): n, tr("Minimum", "අවම"): m, tr("Repeat list", "පරණ ලැයිස්තුව"): b,
                           "  ": ok(b, m), tr("AI basket", "AI කූඩය"): a, " ": ok(a, m)} for n, m, b, a in spec])
@@ -296,13 +318,15 @@ def render_compare():
     for i in items.index:
         if q[i] <= 0 and p[i] <= 0 and res.qty[i] <= 0:
             continue
-        rows.append({tr("Food", "ආහාරය"): nm(items.loc[i]), tr("Old (kg)", "පරණ (kg)"): q[i], tr("Pantry (kg)", "තොගය (kg)"): p[i],
-                     tr("AI buys (kg)", "AI ගන්නා (kg)"): float(res.qty[i]), tr("Final total (kg)", "අවසාන මුළු (kg)"): float(res.avail[i]),
-                     tr("Change (kg)", "වෙනස (kg)"): float(res.avail[i] - q[i]),
+        rows.append({"Photo": items.at[i, "image"], tr("Food", "ආහාරය"): nm(items.loc[i]), "Unit": unit_label(items, i),
+                     tr("Price", "මිල"): price_display(items, i, h["mult"][i]),
+                     tr("Old", "පරණ"): q[i], tr("Pantry", "තොගය"): p[i],
+                     tr("AI buys", "AI ගන්නා"): float(res.qty[i]), tr("Final total", "අවසාන මුළු"): float(res.avail[i]),
+                     tr("Change", "වෙනස"): float(res.avail[i] - q[i]),
                      tr("Old cost", "පරණ වියදම"): float(price[i] * q[i]), tr("AI cost", "AI වියදම"): float(price[i] * res.qty[i])})
     if rows:
         tbl = pd.DataFrame(rows).sort_values(tr("AI cost", "AI වියදම"), ascending=False)
-        st.dataframe(tbl.round(2), use_container_width=True, hide_index=True)
+        st.dataframe(tbl, use_container_width=True, hide_index=True, column_config={"Photo": st.column_config.ImageColumn("📷", width="small")})
     st.subheader(tr("Cost by food group", "ආහාර කාණ්ඩ අනුව වියදම"))
     gc = pd.DataFrame({tr("Repeat list", "පරණ ලැයිස්තුව"): (price * q).groupby(items["group"]).sum(),
                        tr("AI plan", "AI සැලැස්ම"): (price * res.qty).groupby(items["group"]).sum()})
@@ -312,7 +336,7 @@ def render_compare():
     lines = [f"SaviBasket AI - shopping list ({st.session_state['members']} members)"]
     for i in items.index:
         if res.qty[i] > 0:
-            lines.append(f"- {items.at[i, 'en']}: {res.qty[i]:.2f} kg x LKR {price[i]:,.0f} = LKR {price[i] * res.qty[i]:,.0f}")
+            lines.append(f"- {items.at[i, 'en']}: {res.qty[i]:.2f} x {price_display(items, i, h['mult'][i])} = LKR {price[i] * res.qty[i]:,.0f}")
     lines.append(f"TOTAL: LKR {res.cost:,.0f}")
     st.download_button(tr("⬇️ Download shopping list (.txt)", "⬇️ සාප්පු ලැයිස්තුව බාගන්න (.txt)"), data="\n".join(lines),
                        file_name="savibasket_shopping_list.txt", key="dl_shopping")
