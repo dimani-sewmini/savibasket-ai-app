@@ -6,7 +6,7 @@ _IMG_CACHE = {}
 def _to_data_uri(iid):
     if iid in _IMG_CACHE:
         return _IMG_CACHE[iid]
-    p = f"images/{iid}.jpg"
+    p = f"{iid}.jpg"
     uri = ""
     if os.path.exists(p) and os.path.getsize(p) > 500:
         try:
