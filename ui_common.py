@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 import os
 
 import base64
@@ -39,6 +39,34 @@ LEAF_SVG = ('<svg viewBox="0 0 64 64" width="44" height="44" style="display:bloc
             '<path d="M27 39.5 C27 32.5, 33.5 29.5, 39.5 30 C39 36, 34.5 41, 27 39.5 Z" fill="#bef264" stroke="#ecfccb" stroke-width="1.3"/></svg>')
 
 CSS = """
+
+.sb-3d-photo-frame,
+.sb-3d-photo-frame.sb-3d-photo-frame,
+[data-testid="stImage"] .sb-3d-photo-frame {
+    position: relative !important;
+    width: 100% !important;
+    border-radius: 21px !important;
+    overflow: hidden !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    outline: none !important;
+    padding: 0 !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22) !important;
+}
+.sb-3d-photo-frame img,
+.sb-3d-photo-frame img.sb-bg-blur,
+.sb-3d-photo-frame img.sb-fg-img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+    border-radius: 21px !important;
+    border: none !important;
+    background: transparent !important;
+    filter: none !important;
+}
+
 @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Noto+Sans+Sinhala:wght@400;600;800&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
 html, body, .stApp, [data-testid="stSidebar"] { font-family: 'Plus Jakarta Sans','Noto Sans Sinhala',sans-serif !important; font-size: 15px; }
 [data-testid="stAppViewContainer"], .stApp { background: __BG__ !important; background-size: cover !important; background-position: center !important; background-attachment: fixed !important; }
@@ -163,9 +191,29 @@ section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked)
 .pill-ok { display: inline-block; background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
 .pill-warn { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
 .pill-bad { display: inline-block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
-.sb-3d-photo-frame { position: relative; width: 100%; height: 190px; border-radius: 16px; overflow: hidden; background: #143b29; border: 1.5px solid rgba(250,204,21,0.45); display: flex; align-items: center; justify-content: center; }
-.sb-3d-photo-frame img.sb-bg-blur { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover !important; transform: scale(1.16) !important; filter: blur(3.5px) brightness(0.76) saturate(1.15) !important; z-index: 1; }
-.sb-3d-photo-frame img.sb-fg-img { position: relative; z-index: 2; width: 100% !important; height: 100% !important; object-fit: contain !important; display: block; }
+
+
+
+
+
+
+/* === PHOTO FRAME: NO GREEN BOX, ONLY SHADOW === */
+
+
+
+
+
+
+
+/* FORCE: remove green box, shadow only */
+
+
+
+
+/* === SHADOW ONLY: remove green box, add soft shadow === */
+div
+div
+div
 """
 
 def setup_page():
@@ -316,6 +364,19 @@ def make_svg_fallback(label="Food", emoji="🍲"):
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
+def price_display(items, iid, mult=1.0) -> str:
+    row = items.loc[iid]
+    unit = row.get("unit", "kg")
+    price = float(row["price"]) * float(mult)
+    if unit == "pcs":
+        return f"LKR {price:,.0f}/pcs"
+    return f"LKR {price:,.0f}/kg"
+
+
+def unit_label(items, iid) -> str:
+    return items.loc[iid].get("unit", "kg")
+
+
 def photo_frame(url, alt="", height=190, **kwargs) -> str:
     src = str(url) if url else ""
     if src.startswith("images/") and os.path.exists(src):
@@ -332,11 +393,8 @@ def photo_frame(url, alt="", height=190, **kwargs) -> str:
             pass
     safe_alt = str(alt).replace('"', "")
     return (
-        f'<div style="position:relative;width:100%;height:{height}px;margin-bottom:10px;'
-        f'border-radius:20px;overflow:hidden;background:transparent;'
-        f'box-shadow:0 10px 28px rgba(0,0,0,0.45),0 2px 8px rgba(0,0,0,0.35),inset 0 0 0 1px rgba(255,255,255,0.06);">'
-        f'<img src="{src}" alt="{safe_alt}" style="width:100%;height:100%;object-fit:cover;'
-        f'display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.35));">'
+        f'<div class="sb-3d-photo-frame" style="height:{height}px;">'
+        f'<img src="{src}" alt="{safe_alt}">'
         f'</div>'
     )
 
@@ -378,3 +436,11 @@ def price_display(items, iid, mult=1.0) -> str:
 def unit_label(items, iid) -> str:
     """Return 'kg' or 'pcs' for an item."""
     return items.loc[iid].get("unit", "kg")
+
+SB_PHOTO_OVERRIDE_CSS = """
+<style>
+.sb-3d-photo-frame, .sb-3d-photo-frame * { background: transparent !important; border: none !important; outline: none !important; }
+.sb-3d-photo-frame { border-radius: 21px !important; overflow: hidden !important; box-shadow: 0 12px 28px rgba(0,0,0,0.28) !important; padding: 0 !important; }
+.sb-3d-photo-frame img { width: 100% !important; height: 100% !important; object-fit: cover !important; border-radius: 21px !important; filter: none !important; }
+</style>
+"""
