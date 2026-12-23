@@ -6,7 +6,7 @@ _IMG_CACHE = {}
 def _to_data_uri(iid):
     if iid in _IMG_CACHE:
         return _IMG_CACHE[iid]
-    p = f"{iid}.jpg"
+    p = f"images/{iid}.jpg"
     uri = ""
     if os.path.exists(p) and os.path.getsize(p) > 500:
         try:
@@ -685,7 +685,68 @@ ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු �
  ('custard', 'Custard', 'කස්ටඩ්', 'sweet', 'dessert', 120, 3.5, 700, 2.0, 'dessert', 'custard', 'kg', 1.0),
  ('pudding', 'Pudding', 'පුඩිං', 'sweet', 'dessert', 150, 3.0, 800, 1.5, 'dessert,sweet', 'pudding', 'kg', 1.0),
  ('mousse', 'Mousse', 'මූස්', 'sweet', 'dessert', 220, 3.5, 1600, 1.0, 'dessert', 'mousse', 'kg', 1.0),
- ('payasam', 'Payasam / Kiri kenda', 'පායාසම් / කිරි කැඳ', 'sweet', 'dessert', 130, 2.5, 500, 3.0, 'dessert,drink', 'payasam', 'kg', 1.0)]
+ ('payasam', 'Payasam / Kiri kenda', 'පායාසම් / කිරි කැඳ', 'sweet', 'dessert', 130, 2.5, 500, 3.0, 'dessert,drink', 'payasam', 'kg', 1.0),
+ ('pineapple', 'Pineapple (Annasi)', 'අන්නාසි', 'fruit', 'fruit', 50, 0.5, 200, 3.0, 'fruit', 'pineapple', 'kg', 1.0),
+ ('king_coconut', 'King coconut (Thambili)', 'තැඹිලි', 'beverage', 'beverage', 19, 0.7, 120, 20.0, 'drink', 'king_coconut', 'pcs', 1.2),
+ ('jackfruit', 'Jackfruit (Kos/Waraka)', 'කොස් / වරකා', 'fruit', 'fruit', 95, 1.7, 200, 4.0, 'fruit', 'jackfruit', 'kg', 1.0),
+ ('breadfruit', 'Breadfruit (Del)', 'දෙල්', 'cereal', 'staple', 103, 1.1, 180, 3.0, 'staple', 'breadfruit', 'kg', 1.0),
+ ('rambuttan', 'Rambutan', 'රඹුටන්', 'fruit', 'fruit', 82, 0.9, 450, 2.0, 'fruit', 'rambuttan', 'kg', 1.0),
+ ('mangosteen', 'Mangosteen', 'මැංගුස්', 'fruit', 'fruit', 73, 0.4, 600, 1.5, 'fruit', 'mangosteen', 'kg', 1.0),
+ ('durian', 'Durian', 'දූරියන්', 'fruit', 'fruit', 147, 1.5, 1200, 1.0, 'fruit', 'durian', 'kg', 1.0),
+ ('wood_apple', 'Wood apple (Divul)', 'දිවුල්', 'fruit', 'fruit', 134, 3.0, 200, 2.0, 'fruit', 'wood_apple', 'kg', 1.0),
+ ('bael', 'Bael fruit', 'බෙලි', 'fruit', 'fruit', 137, 2.0, 220, 2.0, 'fruit', 'bael', 'kg', 1.0),
+ ('soursop', 'Soursop (Katu anoda)', 'කටු අනෝදා', 'fruit', 'fruit', 66, 1.0, 350, 2.0, 'fruit', 'soursop', 'kg', 1.0),
+ ('guava', 'Guava (Pera)', 'පේර', 'fruit', 'fruit', 68, 2.6, 280, 2.5, 'fruit', 'guava', 'kg', 1.0),
+ ('passionfruit', 'Passionfruit', 'වැල් දොඩම්', 'fruit', 'fruit', 97, 2.2, 650, 1.0, 'fruit', 'passionfruit', 'kg', 1.0),
+ ('starfruit', 'Starfruit (Kamaranka)', 'කමරංකා', 'fruit', 'fruit', 31, 1.0, 300, 2.0, 'fruit', 'starfruit', 'kg', 1.0),
+ ('ambarella', 'Ambarella', 'අම්බරැල්ලා', 'fruit', 'fruit', 46, 0.5, 250, 2.0, 'fruit', 'ambarella', 'kg', 1.0),
+ ('veralu', 'Ceylon Olive (Veralu)', 'වෙරළු', 'fruit', 'fruit', 70, 0.8, 350, 1.5, 'fruit', 'veralu', 'kg', 1.0),
+ ('nelli', 'Indian Gooseberry (Nelli)', 'නෙල්ලි', 'fruit', 'fruit', 44, 0.9, 400, 1.0, 'fruit', 'nelli', 'kg', 1.0),
+ ('uguressa', 'Ceylon Gooseberry', 'උගුරැස්ස', 'fruit', 'fruit', 60, 1.0, 450, 1.0, 'fruit', 'uguressa', 'kg', 1.0),
+ ('biling', 'Bilimbi (Biling)', 'බිලිං', 'fruit', 'fruit', 31, 0.6, 280, 1.0, 'fruit', 'biling', 'kg', 1.0),
+ ('gal_siyambala', 'Velvet Tamarind', 'ගල් සියඹලා', 'fruit', 'fruit', 240, 2.8, 500, 0.5, 'fruit', 'gal_siyambala', 'kg', 1.0),
+ ('jambu', 'Rose Apple (Jambu)', 'ජම්බු', 'fruit', 'fruit', 25, 0.6, 220, 2.0, 'fruit', 'jambu', 'kg', 1.0),
+ ('pini_jambu', 'Water Apple', 'පිනි ජම්බු', 'fruit', 'fruit', 29, 0.6, 280, 2.0, 'fruit', 'pini_jambu', 'kg', 1.0),
+ ('sapodilla', 'Sapodilla', 'සපදිල්ලා', 'fruit', 'fruit', 83, 0.4, 400, 2.0, 'fruit', 'sapodilla', 'kg', 1.0),
+ ('longan', 'Longan (Mora)', 'මොර', 'fruit', 'fruit', 60, 1.3, 900, 1.0, 'fruit', 'longan', 'kg', 1.0),
+ ('lychee', 'Lychee', 'ලීචි', 'fruit', 'fruit', 66, 0.8, 900, 1.0, 'fruit', 'lychee', 'kg', 1.0),
+ ('palu', 'Palu', 'පලු', 'fruit', 'fruit', 90, 1.0, 350, 1.5, 'fruit', 'palu', 'kg', 1.0),
+ ('etamba', 'Wild Mango (Etamba)', 'ඇටඹ', 'fruit', 'fruit', 60, 0.8, 250, 1.5, 'fruit', 'etamba', 'kg', 1.0),
+ ('masan', 'Jujube (Masan)', 'මසන්', 'fruit', 'fruit', 79, 1.2, 400, 1.5, 'fruit', 'masan', 'kg', 1.0),
+ ('lavulu', 'Lavulu', 'ලවුලු', 'fruit', 'fruit', 80, 1.0, 350, 1.0, 'fruit', 'lavulu', 'kg', 1.0),
+ ('gaduguda', 'Gaduguda', 'ගඩුගුඩා', 'fruit', 'fruit', 70, 0.8, 400, 1.0, 'fruit', 'gaduguda', 'kg', 1.0),
+ ('heen_bombu', 'Wild Mangosteen', 'හීන් බොඹු', 'fruit', 'fruit', 70, 0.6, 500, 1.0, 'fruit', 'heen_bombu', 'kg', 1.0),
+ ('noni', 'Noni (Ahu)', 'අහු', 'fruit', 'fruit', 45, 0.5, 600, 0.8, 'fruit', 'noni', 'kg', 1.0),
+ ('kowakka', 'Ivy Gourd', 'කෝවක්කා', 'veg', 'veg_curry', 17, 1.2, 260, 1.5, 'curry', 'kowakka', 'kg', 1.0),
+ ('thibbatu', 'Turkey Berry', 'තිබ්බටු', 'veg', 'veg_curry', 42, 1.8, 400, 1.0, 'curry', 'thibbatu', 'kg', 1.0),
+ ('hikanala', 'Wild Cherry', 'හීන් කනලා', 'fruit', 'fruit', 60, 0.8, 300, 1.0, 'fruit', 'hikanala', 'kg', 1.0),
+ ('pomegranate', 'Pomegranate (Delum)', 'දෙළුම්', 'fruit', 'fruit', 83, 1.7, 900, 1.5, 'fruit', 'pomegranate', 'kg', 1.0),
+ ('avocado', 'Avocado (Ali pera)', 'අලිගැටපේර', 'fruit', 'fruit', 160, 2.0, 800, 2.0, 'fruit', 'avocado', 'kg', 1.0),
+ ('watermelon', 'Watermelon (Komadu)', 'කොමඩු', 'fruit', 'fruit', 30, 0.6, 150, 4.0, 'fruit', 'watermelon', 'kg', 1.0),
+ ('sweet_lime', 'Sweet Lime', 'පැණි දොඩම්', 'fruit', 'fruit', 43, 0.8, 280, 2.0, 'fruit', 'sweet_lime', 'kg', 1.0),
+ ('mandarin', 'Mandarin (Dodam)', 'දොඩම්', 'fruit', 'fruit', 53, 0.8, 500, 2.5, 'fruit', 'mandarin', 'kg', 1.0),
+ ('cashew_apple', 'Cashew Apple', 'කජු පුහුලන්', 'fruit', 'fruit', 45, 0.8, 300, 1.5, 'fruit', 'cashew_apple', 'kg', 1.0),
+ ('dragon_fruit', 'Dragon Fruit', 'ද්\u200dරැගන් ෆෘට්', 'fruit', 'fruit', 60, 1.2, 1200, 1.0, 'fruit', 'dragon_fruit', 'kg', 1.0),
+ ('bitter_gourd', 'Bitter gourd (Karawila)', 'කරවිල', 'veg', 'veg_curry', 17, 1.0, 280, 1.5, 'curry', 'bitter_gourd', 'kg', 1.0),
+ ('spiny_gourd', 'Spiny gourd', 'තුඹ කරවිල', 'veg', 'veg_curry', 25, 1.2, 400, 1.0, 'curry', 'spiny_gourd', 'kg', 1.0),
+ ('snake_gourd', 'Snake gourd (Pathola)', 'පතෝල', 'veg', 'veg_curry', 18, 0.8, 200, 2.0, 'curry', 'snake_gourd', 'kg', 1.0),
+ ('ridge_gourd', 'Ridge gourd (Watakolu)', 'වැටකොලු', 'veg', 'veg_curry', 20, 1.0, 220, 2.0, 'curry', 'ridge_gourd', 'kg', 1.0),
+ ('bottle_gourd', 'Bottle gourd (Labu)', 'ලබු', 'veg', 'veg_curry', 14, 0.6, 160, 2.5, 'curry', 'bottle_gourd', 'kg', 1.0),
+ ('ash_gourd', 'Ash gourd', 'අළු පුහුල්', 'veg', 'veg_curry', 13, 0.4, 160, 2.5, 'curry', 'ash_gourd', 'kg', 1.0),
+ ('cucumber', 'Cucumber (Pipinya)', 'පිපිඤ්ඤා', 'veg', 'veg_curry', 15, 0.7, 180, 2.0, 'salad', 'cucumber', 'kg', 1.0),
+ ('cooking_melon', 'Cooking melon (Kekiri)', 'කැකිරි', 'veg', 'veg_curry', 15, 0.6, 180, 2.0, 'curry', 'cooking_melon', 'kg', 1.0),
+ ('chayote', 'Chayote (Chow chow)', 'චව් චව්', 'veg', 'veg_curry', 19, 0.8, 220, 1.5, 'curry', 'chayote', 'kg', 1.0),
+ ('brinjal', 'Brinjal (Wambatu)', 'වම්බටු', 'veg', 'veg_curry', 25, 1.0, 240, 2.0, 'curry', 'brinjal', 'kg', 1.0),
+ ('thai_eggplant', 'Thai eggplant (Elabatu)', 'එළබටු', 'veg', 'veg_curry', 25, 1.0, 350, 1.0, 'curry', 'thai_eggplant', 'kg', 1.0),
+ ('drumstick', 'Drumstick (Murunga)', 'මුරුංගා', 'veg', 'veg_curry', 37, 2.1, 400, 1.0, 'curry', 'drumstick', 'kg', 1.0),
+ ('green_beans', 'Green beans (Bonchi)', 'බෝංචි', 'veg', 'veg_curry', 31, 1.8, 350, 1.5, 'curry', 'green_beans', 'kg', 1.0),
+ ('long_beans', 'Long beans (Mae karal)', 'මෑ කරල්', 'veg', 'veg_curry', 47, 2.4, 300, 1.5, 'curry', 'long_beans', 'kg', 1.0),
+ ('winged_bean', 'Winged bean (Dambala)', 'දඹල', 'veg', 'veg_curry', 49, 2.9, 400, 1.0, 'curry', 'winged_bean', 'kg', 1.0),
+ ('capsicum', 'Capsicum / Bell pepper', 'කැප්සිකම්', 'veg', 'veg_curry', 26, 1.0, 550, 1.0, 'salad,curry', 'capsicum', 'kg', 1.0),
+ ('unripe_jackfruit', 'Unripe jackfruit (Kos)', 'කොස්', 'veg', 'veg_curry', 95, 1.7, 250, 3.0, 'curry', 'unripe_jackfruit', 'kg', 1.0),
+ ('tender_jackfruit', 'Tender jackfruit (Polos)', 'පොළොස්', 'veg', 'veg_curry', 95, 1.7, 280, 2.0, 'curry', 'tender_jackfruit', 'kg', 1.0),
+ ('ash_plantain', 'Ash plantain', 'අළු කෙසෙල්', 'veg', 'veg_curry', 122, 1.3, 250, 2.0, 'curry', 'ash_plantain', 'kg', 1.0),
+ ('banana_blossom', 'Banana blossom', 'කෙසෙල් මුව', 'veg', 'veg_curry', 51, 1.6, 150, 1.5, 'curry', 'banana_blossom', 'kg', 1.0)]
 
 def get_items_df() -> pd.DataFrame:
     rows = []
