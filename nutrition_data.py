@@ -1,33 +1,15 @@
+# nutrition_data.py  --  SaviBasket AI | Part 1/7
 import os, base64
 from io import BytesIO
 import pandas as pd
-
-_IMG_CACHE = {}
-def _to_data_uri(iid):
-    if iid in _IMG_CACHE:
-        return _IMG_CACHE[iid]
-    p = f"images/{iid}.jpg"
-    uri = ""
-    if os.path.exists(p) and os.path.getsize(p) > 500:
-        try:
-            im = Image.open(p).convert("RGB")
-            im = ImageOps.pad(im, (320, 200), color=(14, 52, 36), method=Image.LANCZOS)
-            buf = BytesIO()
-            im.save(buf, format="JPEG", quality=78)
-            uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-        except Exception:
-            uri = ""
-    _IMG_CACHE[iid] = uri
-    return uri
-
 from PIL import Image, ImageOps
-# nutrition_data.py  --  SaviBasket AI | Part 1/7
-import os
-import pandas as pd
 
 PRICE_SOURCE = "Sample prices - replace with verified HARTI weekly bulletin values"
 PRICE_DATE = "2026-12 (sample)"
 PLACEHOLDER_PHOTO = "images/white_rice.jpg"
+
+DEFAULT_ENERGY_PP_DAY = 1500
+DEFAULT_PROTEIN_PP_DAY = 40
 
 GROUP_LABELS = {
     "cereal": ("Cereals & Roots", "ධාන්‍ය සහ අල"),
@@ -45,9 +27,6 @@ GROUP_LABELS = {
 GROUP_MIN_PP = {"cereal": 6.0, "protein": 2.0, "dairy": 1.0, "veg": 4.0, "fruit": 1.5}
 GROUP_MAX_PP = {"cereal": 12.0, "protein": 8.0, "dairy": 8.0, "veg": 14.0, "fruit": 8.0, "fat": 2.0,
                 "spice": 1.5, "beverage": 2.0, "sweet": 3.0, "grocery": 2.0}
-
-DEFAULT_ENERGY_PP_DAY = 1500
-DEFAULT_PROTEIN_PP_DAY = 40
 
 ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු සහල්', 'cereal', 'staple', 350, 7.0, 230, 9.0, 'rice,staple,main', 'white_rice', 'kg', 1.0),
  ('red_rice', 'Red raw rice', 'රතු කැකුළු සහල්', 'cereal', 'staple', 345, 7.5, 240, 9.0, 'rice,staple,main', 'red_rice', 'kg', 1.0),
@@ -142,6 +121,25 @@ ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු �
  ('nadu_rice', 'Nadu rice', 'නාඩු සහල්', 'cereal', 'staple', 350, 7.2, 245, 9.0, 'rice,staple,main', 'nadu_rice', 'kg', 1.0),
  ('samba_rice', 'Samba rice', 'සම්බා සහල්', 'cereal', 'staple', 348, 7.3, 260, 9.0, 'rice,staple,main', 'samba_rice', 'kg', 1.0),
  ('keeri_samba', 'Keeri Samba rice', 'කීරි සම්බා', 'cereal', 'staple', 346, 7.4, 290, 9.0, 'rice,staple,premium', 'keeri_samba', 'kg', 1.0),
+ ('red_nadu',
+  'Red parboiled rice (Rathu Nadu)',
+  'රතු නාඩු සහල්',
+  'cereal',
+  'staple',
+  350,
+  7.3,
+  250,
+  9.0,
+  'rice,staple,main',
+  'red_nadu',
+  'kg',
+  1.0),
+ ('suwandel', 'Suwandel fragrant rice', 'සුවඳැල්', 'cereal', 'staple', 345, 7.5, 650, 6.0, 'rice,staple,premium', 'suwandel', 'kg', 1.0),
+ ('basmati', 'Basmati rice', 'බාස්මතී සහල්', 'cereal', 'staple', 349, 7.4, 480, 6.0, 'rice,staple', 'basmati', 'kg', 1.0),
+ ('pori', 'Puffed rice (Pori)', 'පොරි', 'sweet', 'snack', 400, 6.0, 800, 1.0, 'snack,breakfast', 'pori', 'kg', 1.0),
+ ('idal_iringu', 'Idal Iringu', 'ඉඳල් ඉරිඟු', 'cereal', 'staple', 340, 8.0, 420, 2.0, 'staple', 'idal_iringu', 'kg', 1.0),
+ ('oats', 'Oats', 'ඕට්ස්', 'cereal', 'breakfast', 389, 16.9, 1200, 1.0, 'breakfast,porridge', 'oats', 'kg', 1.0),
+ ('barley', 'Barley', 'බාර්ලි', 'cereal', 'breakfast', 354, 12.5, 650, 1.5, 'breakfast,porridge', 'barley', 'kg', 1.0),
  ('sugar', 'Sugar', 'සීනි', 'sweet', 'sweetener', 387, 0.0, 210, 2.0, 'sweet,tea,coffee', 'sugar', 'kg', 1.0),
  ('tea', 'Tea leaves', 'තේ කොළ', 'beverage', 'beverage', 1, 0.0, 1400, 0.8, 'tea,drink,breakfast', 'tea', 'kg', 1.0),
  ('coffee', 'Coffee', 'කෝපි', 'beverage', 'beverage', 2, 0.1, 3800, 0.4, 'coffee,drink', 'coffee', 'kg', 1.0),
@@ -213,7 +211,19 @@ ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු �
   1.0),
  ('coconut_oil', 'Coconut oil', 'පොල්තෙල්', 'fat', 'oil', 892, 0.0, 1100, 1.5, 'oil,cooking', 'coconut_oil', 'kg', 1.0),
  ('veg_oil', 'Vegetable oil', 'එලවළු තෙල්', 'fat', 'oil', 884, 0.0, 950, 1.5, 'oil,cooking', 'veg_oil', 'kg', 1.0),
- ('sesame_oil', 'Sesame oil (Ela githtel)', 'එළගිතෙල්', 'fat', 'oil', 884, 0.0, 2400, 0.5, 'oil,cooking', 'sesame_oil', 'kg', 1.0),
+ ('sesame_oil',
+  'Sesame oil (Ela githtel)',
+  'එළගිතෙල්',
+  'fat',
+  'oil',
+  884,
+  0.0,
+  2400,
+  0.5,
+  'oil,cooking,traditional',
+  'sesame_oil',
+  'kg',
+  1.0),
  ('butter', 'Butter', 'බටර්', 'dairy', 'dairy', 717, 0.9, 2800, 0.3, 'butter,bread,dairy', 'butter', 'kg', 1.0),
  ('margarine', 'Margarine', 'මාගරින්', 'dairy', 'dairy', 717, 0.2, 1800, 0.3, 'margarine,bread', 'margarine', 'kg', 1.0),
  ('cheese', 'Cheese', 'චීස්', 'dairy', 'dairy', 402, 25.0, 3200, 0.3, 'cheese,dairy', 'cheese', 'kg', 1.0),
@@ -285,7 +295,7 @@ ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු �
   1.0),
  ('leeks', 'Leeks', 'ලීක්ස්', 'veg', 'veg_curry', 61, 1.5, 280, 1.0, 'curry,soup', 'leeks', 'kg', 1.0),
  ('potato', 'Potato (Ala)', 'අල', 'cereal', 'staple', 77, 2.0, 200, 3.0, 'staple,curry,boiled', 'potato', 'kg', 1.0),
- ('white_onion', 'White onion / Garlic', 'සුදු ලූනු', 'veg', 'veg_curry', 40, 1.1, 320, 1.0, 'curry,base', 'white_onion', 'kg', 1.0),
+ ('white_onion', 'White onion', 'සුදු ලූනු', 'veg', 'veg_curry', 40, 1.1, 320, 1.0, 'curry,base', 'white_onion', 'kg', 1.0),
  ('big_onion', 'Big onion', 'බී ලූනු', 'veg', 'veg_curry', 40, 1.1, 380, 1.0, 'curry,base', 'big_onion', 'kg', 1.0),
  ('red_onion', 'Red onion', 'රතු ලූනු', 'veg', 'veg_curry', 40, 1.1, 350, 1.0, 'curry,base', 'red_onion', 'kg', 1.0),
  ('tomato_sauce', 'Tomato sauce', 'සෝස් (තක්කාලි)', 'grocery', 'sauce', 100, 1.0, 800, 0.5, 'sauce,condiment', 'tomato_sauce', 'kg', 1.0),
@@ -325,133 +335,6 @@ ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු �
   1.0),
  ('dates', 'Dates (Rata indi)', 'රට ඉඳි', 'fruit', 'fruit', 282, 2.5, 1600, 0.5, 'fruit,snack,dry', 'dates', 'kg', 1.0),
  ('ice_cream', 'Ice cream', 'අයිස්ක්\u200dරීම්', 'sweet', 'dessert', 207, 3.5, 1400, 0.8, 'dessert,sweet', 'ice_cream', 'kg', 1.0),
- ('red_cabbage', 'Red cabbage', 'රතු ගෝවා', 'veg', 'veg_curry', 31, 1.4, 260, 2.0, 'curry,salad', 'red_cabbage', 'kg', 1.0),
- ('cauliflower', 'Cauliflower', 'මල් ගෝවා', 'veg', 'veg_curry', 25, 1.9, 420, 2.0, 'curry,stir-fry', 'cauliflower', 'kg', 1.0),
- ('broccoli', 'Broccoli', 'බ්\u200dරොකලී', 'veg', 'veg_curry', 34, 2.8, 850, 1.5, 'curry,stir-fry', 'broccoli', 'kg', 1.0),
- ('taro', 'Taro (Kiri ala)', 'කිරි අල', 'cereal', 'staple', 112, 1.5, 320, 2.0, 'staple,curry,boiled', 'taro', 'kg', 1.0),
- ('kohila', 'Kohila root', 'කොහිල අල', 'veg', 'veg_curry', 50, 1.2, 280, 2.0, 'curry', 'kohila', 'kg', 1.0),
- ('radish', 'Radish', 'රාබු', 'veg', 'veg_curry', 16, 0.7, 220, 2.0, 'curry,salad', 'radish', 'kg', 1.0),
- ('kohlrabi', 'Kohlrabi', 'නෝකෝල්', 'veg', 'veg_curry', 27, 1.7, 300, 1.5, 'curry,stir-fry', 'kohlrabi', 'kg', 1.0),
- ('corn', 'Corn / Maize', 'බඩ ඉරිඟු', 'cereal', 'staple', 86, 3.2, 350, 2.0, 'boiled,curry', 'corn', 'kg', 1.0),
- ('mushroom', 'Mushroom', 'හතු / බිම්මල්', 'veg', 'veg_curry', 22, 3.1, 900, 1.0, 'curry,stir-fry', 'mushroom', 'kg', 1.0),
- ('banana_pepper', 'Banana pepper', 'මාළු මිරිස්', 'veg', 'veg_curry', 27, 1.3, 400, 0.5, 'curry,sambol', 'banana_pepper', 'kg', 1.0),
- ('birds_eye_chilli', "Bird's eye chili", 'කොච්චි', 'veg', 'veg_curry', 40, 1.9, 700, 0.3, 'curry,sambol', 'birds_eye_chilli', 'kg', 1.0),
- ('ginger', 'Ginger', 'ඉඟුරු', 'spice', 'spice', 80, 1.8, 1200, 0.3, 'spice,curry,tea', 'ginger', 'kg', 1.0),
- ('water_spinach', 'Water spinach (Kankun)', 'කංකුන්', 'veg', 'veg_curry', 19, 2.6, 260, 2.0, 'mallum,curry', 'water_spinach', 'kg', 1.0),
- ('red_nadu',
-  'Red parboiled rice (Rathu Nadu)',
-  'රතු නාඩු සහල්',
-  'cereal',
-  'staple',
-  350,
-  7.3,
-  250,
-  9.0,
-  'rice,staple,main',
-  'red_nadu',
-  'kg',
-  1.0),
- ('suwandel', 'Suwandel fragrant rice', 'සුවඳැල්', 'cereal', 'staple', 345, 7.5, 650, 6.0, 'rice,staple,premium', 'suwandel', 'kg', 1.0),
- ('basmati', 'Basmati rice', 'බාස්මතී සහල්', 'cereal', 'staple', 349, 7.4, 480, 6.0, 'rice,staple', 'basmati', 'kg', 1.0),
- ('pori', 'Puffed rice (Pori)', 'පොරි', 'sweet', 'snack', 400, 6.0, 800, 1.0, 'snack,breakfast', 'pori', 'kg', 1.0),
- ('idal_iringu', 'Idal Iringu', 'ඉඳල් ඉරිඟු', 'cereal', 'staple', 340, 8.0, 420, 2.0, 'staple', 'idal_iringu', 'kg', 1.0),
- ('oats', 'Oats', 'ඕට්ස්', 'cereal', 'breakfast', 389, 16.9, 1200, 1.0, 'breakfast,porridge', 'oats', 'kg', 1.0),
- ('barley', 'Barley', 'බාර්ලි', 'cereal', 'breakfast', 354, 12.5, 650, 1.5, 'breakfast,porridge', 'barley', 'kg', 1.0),
- ('thora_parippu',
-  'Thora parippu (Toor dhal)',
-  'තෝර පරිප්පු',
-  'protein',
-  'curry_protein',
-  343,
-  22.0,
-  480,
-  2.0,
-  'curry,dhal',
-  'thora_parippu',
-  'kg',
-  1.0),
- ('kadala_parippu',
-  'Kadala parippu (Chana dhal)',
-  'කඩල පරිප්පු',
-  'protein',
-  'curry_protein',
-  360,
-  20.0,
-  420,
-  2.0,
-  'curry,dhal',
-  'kadala_parippu',
-  'kg',
-  1.0),
- ('kabuli_chickpea',
-  'White chickpea (Kabuli)',
-  'සුදු කඩල / කොණ්ඩ කඩල',
-  'protein',
-  'curry_protein',
-  364,
-  19.0,
-  550,
-  1.5,
-  'curry,pulse',
-  'kabuli_chickpea',
-  'kg',
-  1.0),
- ('soya_bean', 'Soybeans', 'සෝයා බෝංචි', 'protein', 'curry_protein', 446, 36.0, 650, 1.0, 'pulse,curry', 'soya_bean', 'kg', 1.0),
- ('kollu', 'Horse gram (Kollu)', 'කොල්ලු', 'protein', 'curry_protein', 321, 22.0, 520, 1.0, 'pulse,curry', 'kollu', 'kg', 1.0),
- ('kidney_beans',
-  'Kidney beans',
-  'රතු බෝංචි ඇට',
-  'protein',
-  'curry_protein',
-  333,
-  24.0,
-  680,
-  1.5,
-  'pulse,curry',
-  'kidney_beans',
-  'kg',
-  1.0),
- ('black_eyed_peas',
-  'Black-eyed peas (Mae ata)',
-  'මෑ ඇට',
-  'protein',
-  'curry_protein',
-  336,
-  23.5,
-  540,
-  1.5,
-  'pulse,curry',
-  'black_eyed_peas',
-  'kg',
-  1.0),
- ('peanuts', 'Peanuts / Groundnuts', 'රටකජු', 'protein', 'snack', 567, 25.8, 1200, 0.8, 'snack,nuts', 'peanuts', 'kg', 1.0),
- ('green_peas',
-  'Dried green peas',
-  'වියළි ග්\u200dරීන් පීස්',
-  'protein',
-  'curry_protein',
-  341,
-  24.5,
-  620,
-  1.5,
-  'pulse,curry',
-  'green_peas',
-  'kg',
-  1.0),
- ('butter_beans',
-  'Butter / Lima beans',
-  'බටර් බෝංචි ඇට',
-  'protein',
-  'curry_protein',
-  330,
-  23.0,
-  750,
-  1.0,
-  'pulse,curry',
-  'butter_beans',
-  'kg',
-  1.0),
- ('sesame', 'Sesame seeds (Thala)', 'තල', 'fat', 'spice', 573, 17.7, 1400, 0.3, 'seeds,oil,sweet', 'sesame', 'kg', 1.0),
  ('kelawalla',
   'Yellowfin tuna (Kelawalla)',
   'කෙලවල්ලා',
@@ -748,6 +631,22 @@ ITEMS_RAW = [('white_rice', 'White raw rice', 'සුදු කැකුළු �
  ('ash_plantain', 'Ash plantain', 'අළු කෙසෙල්', 'veg', 'veg_curry', 122, 1.3, 250, 2.0, 'curry', 'ash_plantain', 'kg', 1.0),
  ('banana_blossom', 'Banana blossom', 'කෙසෙල් මුව', 'veg', 'veg_curry', 51, 1.6, 150, 1.5, 'curry', 'banana_blossom', 'kg', 1.0)]
 
+_IMG_CACHE = {}
+
+def _to_data_uri(iid):
+    if iid in _IMG_CACHE: return _IMG_CACHE[iid]
+    p = f"images/{iid}.jpg"
+    uri = ""
+    if os.path.exists(p) and os.path.getsize(p) > 500:
+        try:
+            im = Image.open(p).convert("RGB")
+            buf = BytesIO()
+            im.save(buf, format="JPEG", quality=80)
+            uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+        except Exception: uri = ""
+    _IMG_CACHE[iid] = uri
+    return uri
+
 def get_items_df() -> pd.DataFrame:
     rows = []
     for item in ITEMS_RAW:
@@ -782,7 +681,7 @@ _BASE6 = {
 
 _BASE7 = dict(_BASE6)
 _BASE7.update({"white_rice": 52, "eggs": 180, "dhal": 7, "coconut_oil": 2.0, "sugar": 2.5, "tea": 1.0,
-               "milk_powder": 3.0, "condensed_milk": 4, "fresh_milk_packet": 40, "red_onion": 2.0, "potato": 4})
+                "milk_powder": 3.0, "condensed_milk": 4, "fresh_milk_packet": 40, "red_onion": 2.0, "potato": 4})
 
 def _scaled(base: dict, factor: float) -> dict:
     out = {}
