@@ -316,19 +316,6 @@ def make_svg_fallback(label="Food", emoji="🍲"):
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
-def price_display(items, iid, mult=1.0) -> str:
-    row = items.loc[iid]
-    unit = row.get("unit", "kg")
-    price = float(row["price"]) * float(mult)
-    if unit == "pcs":
-        return f"LKR {price:,.0f}/pcs"
-    return f"LKR {price:,.0f}/kg"
-
-
-def unit_label(items, iid) -> str:
-    return items.loc[iid].get("unit", "kg")
-
-
 def photo_frame(url, alt="", height=190, **kwargs) -> str:
     src = str(url) if url else ""
     if src.startswith("images/") and os.path.exists(src):
@@ -337,11 +324,19 @@ def photo_frame(url, alt="", height=190, **kwargs) -> str:
             src = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
         except Exception:
             pass
+    elif src and not src.startswith("data:") and not src.startswith("http") and os.path.exists(src):
+        try:
+            raw = open(src, "rb").read()
+            src = "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+        except Exception:
+            pass
     safe_alt = str(alt).replace('"', "")
     return (
-        f'<div class="sb-3d-photo-frame" style="height:{height}px;margin-bottom:8px;">'
-        f'<img class="sb-bg-blur" src="{src}" alt="{safe_alt}">'
-        f'<img class="sb-fg-img" src="{src}" alt="{safe_alt}">'
+        f'<div style="position:relative;width:100%;height:{height}px;margin-bottom:10px;'
+        f'border-radius:20px;overflow:hidden;background:transparent;'
+        f'box-shadow:0 10px 28px rgba(0,0,0,0.45),0 2px 8px rgba(0,0,0,0.35),inset 0 0 0 1px rgba(255,255,255,0.06);">'
+        f'<img src="{src}" alt="{safe_alt}" style="width:100%;height:100%;object-fit:cover;'
+        f'display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.35));">'
         f'</div>'
     )
 
